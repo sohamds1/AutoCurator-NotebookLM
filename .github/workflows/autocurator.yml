@@ -1,0 +1,60 @@
+name: AutoCurator Weekly Run
+
+on:
+  schedule:
+    # Run every Sunday at 12:00 UTC
+    - cron: '0 12 * * 0'
+  workflow_dispatch:
+    # Allow manual triggering
+
+jobs:
+  run-autocurator:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Create .env file
+      run: |
+        echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" > .env
+        echo "GOOGLE_DRIVE_FOLDER_ID=${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}" >> .env
+        echo "YT_PLAYLIST_ID=${{ secrets.YT_PLAYLIST_ID }}" >> .env
+        echo "ENABLE_EMAIL=true" >> .env
+        echo "SENDGRID_API_KEY=${{ secrets.SENDGRID_API_KEY }}" >> .env
+        echo "SENDGRID_FROM=${{ secrets.SENDGRID_FROM }}" >> .env
+        echo "SENDGRID_TO=${{ secrets.SENDGRID_TO }}" >> .env
+      
+    - name: Create client_secret.json
+      run: |
+        echo "${{ secrets.CLIENT_SECRET_JSON }}" | base64 --decode > client_secret.json
+      shell: bash
+      
+    - name: Create token.pickle
+      run: |
+        echo "${{ secrets.TOKEN_PICKLE }}" | base64 --decode > token.pickle
+      shell: bash
+      
+    - name: Create storage directory
+      run: |
+        mkdir -p storage
+      shell: bash
+      
+    - name: Run AutoCurator
+      run: python main.py
+      
+    - name: Upload state as artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: state-file
+        path: storage/state.json
